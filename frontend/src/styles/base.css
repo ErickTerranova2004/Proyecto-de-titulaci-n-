@@ -4255,3 +4255,77 @@ td>.gestion-insignia:first-child {
 .comparacion-modelos__diferencia {
     margin: var(--esp-2) 0 0;
 }
+
+
+/* Acerca de: el proyecto y sus autores. */
+.acerca__proyecto h2 {
+    margin-top: 0;
+}
+
+.acerca__subtitulo {
+    margin: var(--esp-3) 0 var(--esp-2);
+}
+
+.acerca__autores {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    gap: var(--esp-3);
+    align-items: start;
+}
+
+.acerca__autor {
+    display: grid;
+    gap: var(--esp-2);
+    min-width: 0;
+}
+
+.acerca__autor p {
+    margin: 0;
+}
+
+.acerca__cabecera {
+    display: flex;
+    gap: var(--esp-3);
+    align-items: center;
+}
+
+.acerca__cabecera h3 {
+    margin: 0;
+}
+
+.acerca__avatar {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--acento-suave);
+    color: var(--color-acento);
+    font-size: var(--texto-base);
+    font-weight: 700;
+}
+
+.acerca__etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.acerca__etiquetas li {
+    padding: 2px 10px;
+    border: 1px solid var(--acento-brillo);
+    border-radius: 999px;
+    background: var(--acento-suave);
+    font-size: var(--texto-xs);
+}
+
+.acerca__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--esp-2);
+}

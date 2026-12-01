@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, CLAVE_SESION, sesion, urlAdmin } from "./api.js";
 import { Campana, useAsignaciones, VentanaAsignaciones } from "./components/Alarma.jsx";
+import AcercaDe from "./components/AcercaDe.jsx";
 import AnalisisDetalle from "./components/AnalisisDetalle.jsx";
 import AtenderAsignacion from "./components/AtenderAsignacion.jsx";
 import { AbrirInformeContexto, Alerta, UsuarioContexto } from "./components/comunes.jsx";
@@ -243,6 +244,7 @@ function Plataforma() {
         {s === "workflows" && <Workflows />}
         {s === "modelos" && <Modelos modelos={modelos} esAdmin alCambiar={cargarModelos} />}
         {s === "integraciones" && <Integraciones />}
+        {s === "acerca" && <AcercaDe />}
       </>
     );
   }
