@@ -41,9 +41,10 @@ export const AUTORES = [
       "soporte TIC, administración de sistemas y desarrollo de proyectos de Inteligencia Artificial.",
     habilidades: ["Python", "Django", "TensorFlow", "Keras", "Scikit-learn", "SQL", "Scrum"],
     enlaces: [
-      // LinkedIn: el enlace del CV (linkedin.com/in/anghello-almeida) da 404;
-      // se añade cuando se tenga la dirección correcta del perfil.
       { texto: "GitHub", url: "https://github.com/AnghelloAlmeida" },
+      // El enlace del CV (linkedin.com/in/anghello-almeida) da 404; este es el
+      // del perfil real.
+      { texto: "LinkedIn", url: "https://www.linkedin.com/in/anghello-fernando-almeida-campoverde-0b2964382/" },
     ],
     cv: "/cv/cv_anghello_almeida_campoverde.pdf",
   },
