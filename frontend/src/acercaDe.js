@@ -13,7 +13,7 @@ export const PROYECTO = {
     "Usa dos modelos entrenados con 4.117 despliegues de 198 repositorios reales (Random Forest como " +
     "principal y XGBoost como alternativo), explica cada estimación con SHAP, redacta el análisis con IA y " +
     "valida los modelos con los despliegues reales que ocurren después del entrenamiento.",
-  tecnologias: ["Python", "Django REST Framework", "PostgreSQL", "Scikit-learn", "XGBoost", "SHAP", "React", "Vite"],
+  tecnologias: ["Python", "Django REST Framework", "PostgreSQL", "Scikit-learn", "Random Forest", "SHAP", "React", "Vite"],
 };
 
 export const AUTORES = [
@@ -25,7 +25,7 @@ export const AUTORES = [
       "Estudiante de octavo semestre de Ingeniería de Software en la UNEMI, orientado al análisis de datos y " +
       "al desarrollo de soluciones con Inteligencia Artificial. Experiencia en proyectos full stack (Django, " +
       "Node.js, React) y en modelos de Machine Learning explicables.",
-    habilidades: ["Python", "Django REST", "React", "Node.js", "PostgreSQL", "Scikit-learn", "XGBoost", "SHAP"],
+    habilidades: ["Python", "Django REST", "React", "Node.js", "PostgreSQL", "Scikit-learn", "Random Forest", "SHAP"],
     enlaces: [
       { texto: "GitHub", url: "https://github.com/ErickTerranova2004" },
       { texto: "LinkedIn", url: "https://www.linkedin.com/in/erick-steven-terranova-vega-610909386" },
