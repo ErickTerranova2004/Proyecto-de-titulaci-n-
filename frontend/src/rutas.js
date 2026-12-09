@@ -14,6 +14,7 @@ export const RUTAS_SECCION = {
   workflows: "/workflows",
   modelos: "/modelos",
   integraciones: "/integraciones",
+  acerca: "/acerca-de",
 };
 const SECCION_DE_RUTA = Object.fromEntries(Object.entries(RUTAS_SECCION).map(([s, r]) => [r, s]));
 

@@ -13,7 +13,7 @@ test("cada pantalla tiene su ruta", () => {
   assert.deepEqual(RUTAS_SECCION, {
     panel: "/panel", nuevo: "/nuevo-analisis", planificador: "/planificador", historial: "/historial",
     pendientes: "/pendientes", informes: "/informes", usuarios: "/usuarios", workflows: "/workflows",
-    modelos: "/modelos", integraciones: "/integraciones",
+    modelos: "/modelos", integraciones: "/integraciones", acerca: "/acerca-de",
   });
   for (const [seccion, ruta] of Object.entries(RUTAS_SECCION)) {
     assert.deepEqual(interpretarRuta(ruta), { tipo: "seccion", seccion });

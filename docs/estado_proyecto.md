@@ -376,6 +376,15 @@ de avrae/avrae, `deploy-pages.yml` de bdunderscore/modular-avatar y
     login con regreso a la dirección pedida); las pruebas automáticas cubren
     la lógica, no el navegador real.
 
+**Hecho el 1-dic**
+- Sección **«Acerca de»** (`/acerca-de`, al final del menú de los tres
+  roles): el proyecto de titulación y la ficha de sus autores, Erick Steven
+  Terranova Vega y Anghello Fernando Almeida Campoverde (perfil,
+  habilidades, GitHub y LinkedIn), con su CV en PDF para descargar
+  (`frontend/public/cv/`). La ficha no muestra datos personales; los PDF sí
+  (cédula, fecha de nacimiento y teléfono) y quedan públicos al subirlos a
+  GitHub: se publicaron así por decisión del autor.
+
 **Hecho del 18 al 23-nov**
 - **Revisión de limpieza (23-nov)**: etiqueta git `antes-limpieza`
   (`86f520a`) y cuatro commits, con todas las pruebas y `vite build` en
