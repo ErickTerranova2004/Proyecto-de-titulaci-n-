@@ -88,7 +88,7 @@ Datos al 23-11-2026: **1.423 despliegues** evaluables posteriores a la fecha de 
 
 ## 9. Conclusiones vinculadas a los objetivos
 
-1. **OE1 – Integración con GitHub.** La plataforma sincroniza ejecuciones y commits sin duplicados, reintenta ante errores y analiza los despliegues nuevos cada 4 horas. El token solo vive en el servidor.
+1. **OE1 – Integración con GitHub.** La plataforma sincroniza ejecuciones y commits sin duplicados, controla el límite de uso de la API y analiza los despliegues nuevos cada 4 horas. El token solo vive en el servidor.
 2. **OE2 – Modelo predictivo.** Con 4.117 despliegues de 195 repositorios, Random Forest obtuvo PR-AUC 0,415 con repositorios no vistos (base 0,097) y 0,631 con 1.423 despliegues reales posteriores. Supera a XGBoost y a la regla simple. **Predice si un intento de despliegue se completará, no incidentes en producción.**
 3. **OE3 – Explicación y panel.** Cada análisis muestra probabilidad, nivel, recomendación y factores SHAP, con panel e historial por rol. Pruebas: 355 del backend, 104 del frontend y 53 de 54 casos de prueba; 0,33 s por análisis (RNF06: ≤ 30 s).
 
