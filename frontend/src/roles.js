@@ -21,9 +21,13 @@ const ICONOS = {
     modelos: "M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z",
     integraciones: "M9 7H6a5 5 0 0 0 0 10h3M15 7h3a5 5 0 0 1 0 10h-3M8 12h8",
     informes: "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M9 13h6M9 17h6M9 9h1",
+    acerca: "M12 16v-4M12 8h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z",
 };
 
 const seccion = (id, texto, icono, enlace) => ({ id, texto, icono: ICONOS[icono], enlace });
+
+// «Acerca de» (el proyecto y sus autores), al final del menú de todos los roles.
+const ACERCA = seccion("acerca", "Acerca de", "acerca");
 
 // La primera sección de cada lista es la vista inicial del rol.
 export const SECCIONES = {
@@ -32,6 +36,7 @@ export const SECCIONES = {
         seccion("nuevo", "Nuevo análisis", "nuevo"),
         seccion("planificador", "Planificador", "planificador"),
         seccion("historial", "Mi historial", "historial"),
+        ACERCA,
     ],
     lider_tecnico: [
         seccion("panel", "Panel del equipo", "panel"),
@@ -39,6 +44,7 @@ export const SECCIONES = {
         seccion("historial", "Historial del equipo", "historial"),
         seccion("informes", "Informes recibidos", "informes"),
         seccion("nuevo", "Nuevo análisis", "nuevo"),
+        ACERCA,
     ],
     administrador: [
         seccion("panel", "Panel de administración", "panel"),
@@ -48,6 +54,7 @@ export const SECCIONES = {
         seccion("workflows", "Workflows", "workflows"),
         seccion("modelos", "Modelos", "modelos"),
         seccion("integraciones", "Integraciones", "integraciones"),
+        ACERCA,
     ],
 };
 
