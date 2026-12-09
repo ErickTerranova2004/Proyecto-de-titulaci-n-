@@ -1,6 +1,11 @@
 # Secretos
 .env
 backend/.env
+# Copias de seguridad de scripts/update_email_password.py (contienen credenciales)
+.env.bak*
+backend/.env.bak*
+*.env.tmp
+backend/.env.tmp
 
 # Entornos y dependencias
 .venv/

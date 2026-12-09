@@ -27,3 +27,16 @@ La plataforma estima la **probabilidad de que un intento de despliegue no se com
 ## Reproducir los resultados
 
 Ver [docs/manual_instalacion.md](docs/manual_instalacion.md), sección "Reproducir el pipeline de datos y el modelo".
+
+## Cómo renovar la contraseña de correo
+
+Si el envío de correos falla porque la contraseña de aplicación de Gmail dejó de ser válida:
+
+1. Con la cuenta indicada en `EMAIL_HOST_USER` y la verificación en dos pasos activada, genere una contraseña nueva en <https://myaccount.google.com/apppasswords>.
+2. Desde la raíz del proyecto, ejecute:
+
+   ```powershell
+   backend\venv\Scripts\python.exe scripts\update_email_password.py
+   ```
+
+El script pide la contraseña sin mostrarla, prueba el inicio de sesión SMTP antes de guardar nada, guarda una copia en `backend/.env.bak-FECHA`, actualiza `backend/.env`, ofrece enviar un correo de prueba y reinicia el backend si se arrancó con `scripts\iniciar_demo.ps1`. Las copias `.env.bak-*` contienen credenciales: no se versionan y conviene borrarlas cuando ya no hagan falta.
