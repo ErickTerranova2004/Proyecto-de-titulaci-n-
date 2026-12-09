@@ -1,124 +1,100 @@
 # Evaluación experimental, amenazas a la validez y conclusiones
 
-Versión vigente: **dataset y modelo v1.1** (activo en la plataforma). La versión v1 se conserva sin modificar para trazabilidad: `datos_procesados/dataset_riesgo_despliegue_v1.csv`, `modelos/modelo_riesgo_v1.*` e `informes/fase5_modelos_v1.md`.
+Versión vigente: **dataset v2 y modelo v2** (Random Forest como principal y XGBoost como alternativo). Las versiones v1 y v1.1 están retiradas (`est_registro = 'I'`): sus archivos, predicciones e informes se conservan para la trazabilidad (`informes/fase5_modelos_v1.md`, `informes/fase5_modelos_v1_1.md`, `informes/informe_calidad_dataset_v1_1.md`).
 
-## 1. Diseño experimental (idéntico en v1 y v1.1)
+Detalle completo de esta evaluación: `informes/fase5_modelos_v2.md`. Script: `entrenar_modelos_v2.py`. Metadatos del modelo: `modelos/modelo_riesgo_v2.json` y `modelos/modelo_riesgo_v2_xgb.json`.
 
-- **Etiqueta:** intento de despliegue no completado (ver `informes/fase2_variable_objetivo.md`).
-- **Particiones:** temporal (75 % más antiguo para entrenamiento y 25 % más reciente para prueba). Como análisis adicional, validación cruzada agrupada por repositorio.
-- **Modelos candidatos:** Dummy (tasa base), regla de historial, regresión logística, árbol de decisión, Random Forest y LightGBM. Todos con calibración sigmoide y semilla 42.
-- **Selección:** mayor PR-AUC en validación cruzada agrupada dentro del entrenamiento. El conjunto de prueba no interviene.
-- **Umbral:** el que maximiza F1 en las predicciones fuera de pliegue del entrenamiento.
-- **Niveles de riesgo:** bajo si p es menor que la tasa base de entrenamiento; medio si está entre 1 y 2 veces esa tasa; alto si es 2 veces o más.
-- **Reproducibilidad comprobada:** `train_models.py`, con el parámetro de versión añadido, reproduce v1 con métricas idénticas.
+## 1. Datos
 
-## 2. Error de etiquetado detectado en v1
+- **Variable objetivo:** y = 1 si un intento de despliegue a producción en GitHub Actions no se completa; y = 0 si se completa (`informes/fase2_variable_objetivo.md`, reglas 7 a 9).
+- **Por qué esta etiqueta:** los repositorios públicos no registran incidentes en producción y GitHub guarda los estados de despliegue solo 90 días. Por eso se construyó un conjunto propio con la API de GitHub, con etiquetas observadas en la API de jobs y el YAML del workflow de cada commit.
+- **Calidad de las etiquetas:** revisión manual de una muestra aleatoria (semilla 2027) contra los registros de cada paso: **47 de 49 correctas** (IC 95 % Wilson: 86,3 %–98,9 %).
+- **Conjunto:** `datos_procesados/dataset_riesgo_despliegue_v2.csv` (SHA-256 `34a38c06a07c…`, congelado). **4.117 despliegues de 195 repositorios reales** (octubre de 2025 a noviembre de 2026), 401 no completados (**9,7 %**). Fecha de corte: 2026-11-09T16:09:30Z.
+- **Excluidos:** GitHub Pages, hosting estático, entornos de prueba (staging) y vistas previas de pull requests.
+- **Variables:** 33 (32 numéricas y `event`), todas conocidas **antes** de iniciar el despliegue. Se calculan con la misma función en el entrenamiento y en la plataforma (`backend/riesgo/services/features.py`); lo comprueba `backend/riesgo/tests/test_variables_v2.py`.
 
-### Descripción
+## 2. Diseño experimental
 
-Varias reglas de inclusión y etiquetado de v1 dependían de **información que solo existe si la ejecución avanzó**, es decir, del propio resultado. La auditoría completa está en `informes/informe_calidad_dataset_v1_1.md`.
+Fijado antes de ver los resultados:
 
-| Regla de v1 | ¿Depende del resultado? | Filas de v1 afectadas | y = 1 | y = 0 |
-|---|---|---:|---:|---:|
-| Entorno efímero decidido por ejecución | Sí | 63 | 60 | 3 |
-| Intención de despliegue inferida del propio resultado (fallo sin paso de despliegue → y = 1; éxito sin paso → excluido) | Sí | 229 | 229 | 0 |
-| Ejecución sin `log_insights` tratada como "sin paso de despliegue" | Sí | 52 | 52 | 0 |
-| Fallo en otro job con el despliegue completado → borrado | Sí; inevitable (etiqueta desconocida) | 36 (excluidas) | — | — |
-| Excluir `cancelled`, `skipped` y `action_required` | Sí; inevitable (sin etiqueta) | 23 (excluidas) | — | — |
-| Selección de workflows: alguna ejecución llegó a desplegar | Sí, a nivel de workflow | no medible | — | — |
-| Vista previa por evento o ruta; deduplicación; variables de historial | No | — | — | — |
+- **Validación:** GroupKFold de 5 pliegues **por repositorio**: ningún repositorio está a la vez en entrenamiento y evaluación. Es anidada: modelo, calibración y umbral se ajustan solo con los pliegues de entrenamiento (GroupKFold interno de 5).
+- **Desbalance:** pesos de clase balanceados (`class_weight="balanced"` en Random Forest; `scale_pos_weight` en XGBoost) y calibración sigmoide para devolver la probabilidad a la escala real.
+- **Métricas:** PR-AUC (principal, adecuada con clases desbalanceadas), recall de y = 1, F1 y Brier (calibración); además precisión y ROC-AUC. IC 95 % por bootstrap de repositorios (1.000 réplicas).
+- **Regla de selección:** XGBoost se elige solo si su PR-AUC supera al de Random Forest y el IC 95 % de la diferencia no incluye 0. Si no, Random Forest.
+- **Líneas base:** predecir siempre y = 0 (su PR-AUC es la prevalencia) y la regla simple «riesgo alto si la ejecución anterior del workflow falló» (añadida después, solo como referencia).
 
-Las tres primeras reglas solo podían mover filas hacia **y = 1**. Por eso v1 sobrestimaba la tasa de fallos: un éxito sin paso de despliegue se descartaba, mientras que un fallo en la misma situación contaba como positivo.
+## 3. Resultados de la validación por repositorio
 
-### Cómo se detectó
-
-Al registrar en la plataforma los workflows del dataset (`validar_workflows_dataset`), 22 workflows no tenían ninguna ejecución con despliegue en un entorno de aplicación. Al revisarlos se vio que solo desplegaban en clústeres efímeros de prueba y que sus filas en v1 eran todas y = 1 (fallos ocurridos antes de crear el clúster). A partir de ese caso se auditaron todas las reglas preguntando, para cada una, si la decisión usaba información que solo existe cuando la ejecución avanza.
-
-### Cómo se corrigió (`build_dataset_v1_1.py`)
-
-1. **El entorno se clasifica por workflow.** Un workflow es efímero si *cualquiera* de sus ejecuciones crea un clúster de prueba, y es vista previa si su ruta lo indica. Es un criterio conservador: un workflow que hace pruebas en kind y además despliega en producción se excluye.
-2. **La intención de despliegue se decide sin mirar el propio resultado.** Una ejecución es un intento si *otra* ejecución del mismo workflow y del mismo contexto (evento + rama, o "tag") ejecutó un paso de despliegue (*leave-one-out*). Si ninguna otra ejecución del contexto despliega, se excluye, sea éxito o fallo. Si no hay ninguna otra ejecución en ese contexto, se marca como ambigua.
-3. **Las ejecuciones sin `log_insights` se marcan como ambiguas.**
-4. **Los casos ambiguos se conservan** en el dataset (columnas `ambiguo` y `motivo_ambiguo`, con y vacío) y se excluyen del entrenamiento: 591 filas.
-
-Las variables predictoras, la partición, los candidatos, la selección, la calibración y los umbrales no cambian.
-
-### Efecto (recalculado con los modelos guardados; `informes/fase5_modelos_v1_1.md`)
-
-| Indicador | v1 | v1.1 |
-|---|---:|---:|
-| Modelo seleccionado (misma regla) | Árbol de decisión | Random Forest |
-| Filas etiquetadas | 2.825 | 2.392 |
-| Filas ambiguas conservadas | 0 | 591 |
-| Repositorios | 414 | 348 |
-| % de fallos | 19,6 % | 15,8 % |
-| PR-AUC (prueba) | 0,687 (tasa base 0,235) | 0,677 (tasa base 0,196) |
-| PR-AUC sin workflows que siempre fallan | 0,440 (tasa base 0,174) | 0,359 (tasa base 0,127) |
-| Tasa de fallos observada: nivel bajo / medio / alto | 11,4 % / 46,4 % / 81,1 % | 8,0 % / 34,5 % / 76,9 % |
-| PR-AUC sin variables de historial (ablación) | 0,526 | 0,309 |
-
-Interpretación:
-- La tasa de fallos de v1 estaba **inflada** en unos 4 puntos por reglas que dependían del resultado.
-- La capacidad del modelo relativa a la tasa base se mantiene: 3,5 veces la tasa base en v1.1 frente a 2,9 en v1. Los niveles de riesgo siguen separando bien (8 % frente a 77 %).
-- La mayor diferencia aparece en la **ablación**. Sin historial, v1 obtenía 0,526 y v1.1 solo 0,309. **Gran parte de la señal que v1 atribuía al contexto del commit era un artefacto del etiquetado**: los fallos tempranos de ramas y eventos que nunca despliegan se contaban como positivos. En v1.1 la predicción depende casi por completo del historial reciente de fallos.
-- En v1.1 la regla de selección eligió Random Forest. En la prueba, el árbol obtiene un PR-AUC algo mayor (0,709), pero el modelo **no se cambió** tras ver la prueba.
-
-## 3. Resultados de v1.1 (prueba temporal: 598 intentos, 19,6 % de positivos)
-
-| Modelo | PR-AUC | ROC-AUC | Precision | Recall | F1 |
+| Modelo | PR-AUC (IC 95 %) | Recall y=1 | F1 | Brier | ROC-AUC |
 |---|---:|---:|---:|---:|---:|
-| Base (Dummy) | 0,196 | 0,500 | 0,000 | 0,000 | 0,000 |
-| Regla: tasa de fallos previa | 0,615 | 0,794 | 0,885 | 0,462 | 0,607 |
-| **Random Forest (seleccionado)** | **0,677** (IC 95 %: 0,589–0,761) | **0,835** | 0,716 | 0,624 | 0,667 |
-| Regresión logística | 0,691 | 0,854 | 0,679 | 0,632 | 0,655 |
-| Árbol de decisión | 0,709 | 0,837 | 0,883 | 0,453 | 0,599 |
-| LightGBM | 0,694 | 0,834 | 0,812 | 0,479 | 0,602 |
+| Base: siempre y = 0 | 0,086 (0,069–0,108) | 0,000 | 0,000 | 0,088 | 0,439 |
+| Regla: falló la ejecución anterior | 0,289 (0,206–0,388) | 0,521 | 0,496 | 0,071 | 0,717 |
+| **Random Forest (principal)** | **0,415** (0,308–0,518) | **0,536** | **0,526** | **0,067** | **0,803** |
+| XGBoost (alternativo) | 0,348 (0,248–0,446) | 0,459 | 0,428 | 0,074 | 0,758 |
 
-- **Repositorios no vistos (GroupKFold):** Random Forest PR-AUC 0,613 frente a 0,573 de la regla (tasa base 0,158).
+- La tasa base del entrenamiento es 0,097 (media entre pliegues de la línea base); en el conjunto de las predicciones fuera de pliegue su PR-AUC es 0,086.
+- **Selección:** XGBoost − Random Forest = −0,068 en PR-AUC (IC 95 %: −0,097 a −0,031). Se elige **Random Forest**.
+- **Frente a la regla simple:** Random Forest − regla = +0,126 en PR-AUC (IC 95 %: +0,072 a +0,173). El modelo aporta más que mirar solo si la ejecución anterior falló.
 
-## 4. Amenazas a la validez
+## 4. Niveles de riesgo y recomendación
+
+- **Límites** (riesgo relativo a la tasa base 0,097, regla fijada antes de entrenar): **bajo** < 9,7 %; **medio** de 9,7 % a 19,5 %; **alto** ≥ 19,5 %.
+- **Recomendación automática:** alto → «Solicitar revisión previa»; bajo o medio → «Permitir el despliegue». El líder técnico la acepta o la cambia (autorizar, posponer o solicitar revisión).
+- Tasa de no completados por nivel en la validación (fuera de pliegue): bajo 4,3 % (3.251), medio 9,5 % (378), alto 46,1 % (488).
+
+## 5. Validación con despliegues reales posteriores
+
+Datos al 23-11-2026: **1.423 despliegues** evaluables posteriores a la fecha de corte, de repositorios reales (sin demostración ni prueba), **193 no completados (13,6 %)**. Mismas ejecuciones y variables para los dos modelos; XGBoost se evalúa en sombra.
+
+| Modelo | Nivel bajo | Nivel medio | Nivel alto | Brier [IC 95 %] | PR-AUC [IC 95 %] |
+|---|---|---|---|---|---|
+| **Random Forest** | **5,3 %** (64/1.197) | **30,3 %** (20/66) | **68,1 %** (109/160) | **0,082** [0,071–0,093] | **0,631** [0,556–0,698] |
+| XGBoost | 6,0 % (68/1.138) | 23,1 % (33/143) | 64,8 % (92/142) | 0,089 [0,078–0,101] | 0,570 [0,489–0,640] |
+
+- Diferencia XGBoost − Random Forest: Brier +0,0065 [+0,0040 – +0,0091]; PR-AUC −0,061 [−0,092 – −0,032]. **Random Forest es mejor de forma significativa** y se confirma la selección.
+- El PR-AUC real (0,631) es mayor que el de la validación (0,415) en parte porque la prevalencia es mayor (13,6 % frente a 9,7 %): no se deben comparar directamente. Lo comparable es la separación entre niveles: en el alto falla el 68,1 % y en el bajo el 5,3 %.
+- El nivel medio falló en el 30,3 % de los casos (66 despliegues, IC amplio): por eso se recomienda revisar si ese nivel también debería pedir revisión previa.
+
+## 6. Explicabilidad
+
+- SHAP (TreeExplainer) explica cada predicción con sus factores, en puntos de probabilidad. Son **asociaciones aprendidas, no causas**.
+- Factor más influyente: **si la última ejecución del workflow falló** (`wf_ultimo_fallo`). Después: tasa de fallos previa del workflow y del repositorio.
+- Efecto «sigue roto»: tras un fallo, la tasa de no completados es 47,3 %; si no, 5,2 %. El 52 % de los fallos viene justo después de otro fallo.
+- La IA (Claude) **solo redacta** el resumen y las recomendaciones a partir de la probabilidad, el nivel y los factores SHAP; no cambia ninguno. Si falla, se usan las recomendaciones por reglas.
+
+## 7. Historia de versiones: por qué v1 y v1.1 se retiraron
+
+- **v1:** algunas reglas de etiquetado dependían del propio resultado de la ejecución y solo podían mover filas hacia y = 1. La tasa de fallos estaba inflada unos 4 puntos (19,6 % frente a 15,8 %). Se corrigió en v1.1.
+- **v1.1:** su PR-AUC (0,677) era optimista: usaba GHALogs con partición temporal (el mismo repositorio en entrenamiento y prueba), la calibración veía los mismos repositorios que se evaluaban y usaba una variable posterior al despliegue (`reejecutado_por_otro`).
+- **v2** corrige las tres cosas: conjunto propio con etiquetas observadas, validación anidada por repositorio y solo variables anteriores al despliegue. Sus cifras son más bajas, pero estiman mejor el rendimiento con repositorios nuevos, y los despliegues reales lo confirmaron (v2 superó a v1 de forma significativa en las mismas 1.423 ejecuciones; `informes/comparacion_sombra_v1.md`).
+
+## 8. Amenazas a la validez
 
 **Validez de constructo**
-- La etiqueta mide si el intento de despliegue terminó o no, no si hubo un fallo dentro del paso de despliegue ni un incidente posterior.
-- La detección de pasos de despliegue depende de patrones conocidos. Los despliegues mediante scripts propios no se detectan.
+- La etiqueta mide si el intento de despliegue a producción terminó, no incidentes posteriores en producción.
+- La detección de pasos de despliegue depende de patrones conocidos; hay un caso documentado de error del patrón (`\bplan\b`), pendiente porque cambiaría el dataset congelado.
 
 **Validez interna**
-- **Sesgo de selección de workflows (no corregido):** solo entran workflows con al menos una ejecución que llegó a desplegar. Corregirlo requiere el YAML histórico de unos 1.300 workflows mediante la API con token.
-- La intención de despliegue se infiere de las demás ejecuciones del mismo contexto. Esas ejecuciones pueden estar correlacionadas con la evaluada (por ejemplo, en workflows que siempre fallan): 148 filas etiquetadas de v1.1 son de este tipo.
-- 591 filas ambiguas (20 % del total) quedan fuera del entrenamiento. Si su resultado real difiere sistemáticamente del de las filas etiquetadas, la muestra de entrenamiento está sesgada.
-- La prevalencia cambia entre entrenamiento (14,5 %) y prueba (19,6 %).
+- El modelo detecta bien lo que «sigue roto», pero le cuesta anticipar cambios nuevos en workflows sanos: cuando la ejecución anterior no falló (3.675 filas, 5,2 % de fallos), detecta 19 de 192 fallos con su umbral (PR-AUC 0,155, unas 3 veces la prevalencia).
+- La regla simple de comparación se añadió después de ver los resultados; no interviene en la selección.
 
 **Validez externa**
-- Repositorios de código abierto, no empresariales; periodo de 4,5 meses de 2023.
-- La prueba temporal cubre pocos días, porque GHALogs guarda las 5 ejecuciones más recientes de cada workflow.
-- En producción, el historial se obtiene de la API (hasta 4 ejecuciones previas). Es una aproximación a la distribución de entrenamiento.
+- Repositorios públicos de terceros, no de una empresa concreta.
+- Con un token de solo lectura no se obtienen vulnerabilidades, cobertura ni datos de Jira o SonarQube de repositorios de terceros.
 
 **Validez de conclusión**
-- Muestra pequeña (2.392 filas etiquetadas). Los intervalos de confianza de PR-AUC tienen una amplitud de unos ±0,09.
-- Las diferencias entre los modelos candidatos están dentro de esa variabilidad.
+- 401 positivos en el entrenamiento: los IC de PR-AUC tienen una amplitud de unos ±0,1.
+- El nivel medio en despliegues reales tiene solo 66 casos.
 
-## 4 bis. Datos de demostración frente a datos reales
+## 9. Conclusiones vinculadas a los objetivos
 
-La tabla de supervisión (predicciones verificadas con su ejecución real) mezcla dos orígenes que no tienen el mismo valor:
+1. **OE1 – Integración con GitHub.** La plataforma sincroniza ejecuciones y commits sin duplicados, reintenta ante errores y analiza los despliegues nuevos cada 4 horas. El token solo vive en el servidor.
+2. **OE2 – Modelo predictivo.** Con 4.117 despliegues de 195 repositorios, Random Forest obtuvo PR-AUC 0,415 con repositorios no vistos (base 0,097) y 0,631 con 1.423 despliegues reales posteriores. Supera a XGBoost y a la regla simple. **Predice si un intento de despliegue se completará, no incidentes en producción.**
+3. **OE3 – Explicación y panel.** Cada análisis muestra probabilidad, nivel, recomendación y factores SHAP, con panel e historial por rol. Pruebas: 355 del backend, 104 del frontend y 53 de 54 casos de prueba; 0,33 s por análisis (RNF06: ≤ 30 s).
 
-- **Repositorio de demostración** (`ErickTerranova2004/demo-despliegue-riesgo`, `es_demostracion = true`). Se creó para probar de extremo a extremo la verificación del resultado real: su workflow publica una imagen en ghcr.io y los fallos se **provocan a propósito** (commit con "[fallo]" o `simular_fallo`). Sus resultados dependen de cómo se eligieron los fallos, no del riesgo real del cambio. **Estas cifras no son validación del modelo**: demuestran que el flujo análisis → ejecución → verificación funciona. La interfaz indica cuántas predicciones de la supervisión son de demostración.
-- **Repositorios públicos reales** (`mastodon/mastodon` build-nightly, `Azure-Samples/azure-search-openai-demo` azure-dev; no son de demostración). Sus ejecuciones son reales, pero no controlamos cuándo hay un commit posterior a un análisis, así que no se usan para verificar a demanda. En las 30 ejecuciones revisadas, mastodon tuvo 30 éxitos (publicación nocturna a un registro de contenedores) y azure-search-openai-demo 30 fallos, todos al iniciar sesión en Azure antes del despliegue.
+## 10. Trabajo futuro
 
-Resultado de la prueba de demostración (24-10-2026): 16 análisis con el modelo v1.1 verificados con su ejecución real (10 completados y 6 no completados, estos últimos provocados). En la supervisión de v1.1 quedaron 16 verificadas y 16 evaluables, **todas de demostración**; la tasa observada fue 5/11 en nivel Bajo, 0/1 en Medio y 1/4 en Alto, con Brier 0,320. Como los fallos se eligieron a mano, estas cifras no miden la calidad del modelo (un Brier peor que el de la evaluación es lo esperable). Hasta ahora no hay predicciones verificadas de repositorios reales.
-
-Con pocos casos evaluables, la tasa observada por nivel y el Brier **no son concluyentes**; la validación del modelo sigue siendo la de la sección 3 (partición temporal de GHALogs).
-
-## 5. Conclusiones vinculadas a los objetivos
-
-1. **Identificar datos para estimar el riesgo de despliegue.** `conclusion = failure` no equivale a un fallo de despliegue. Además, las reglas que deciden qué ejecución es un intento de despliegue deben ser independientes de su resultado; si no, inflan los fallos (v1 los inflaba en unos 4 puntos). Ningún dataset público disponible permite etiquetar con fiabilidad los fallos dentro del paso de despliegue ni los incidentes en producción.
-2. **Entrenar un modelo predictivo.** Con información disponible antes de la ejecución, el modelo v1.1 alcanza un PR-AUC de 0,677, unas 3,5 veces la tasa base, y supera a una regla basada solo en el historial (0,615). La señal procede casi por completo del historial reciente de fallos del workflow y del repositorio. **Esto demuestra capacidad para predecir si un intento de despliegue se completará, no para reducir fallos en producción.**
-3. **Explicar las predicciones.** SHAP muestra los factores de cada predicción y las recomendaciones se vinculan a ellos mediante un código de regla.
-4. **Plataforma.** El prototipo funcional (Django, React y GitHub; con SQLite en desarrollo y PostgreSQL pendiente) cuenta con roles, acceso por repositorio, trazabilidad completa, versiones del modelo y 37 pruebas automatizadas.
-
-## 6. Trabajo futuro
-
-- Obtener el YAML histórico por `head_sha` (con token) para eliminar el sesgo de selección y determinar la intención de despliegue a partir de las condiciones del workflow.
-- Acumular etiquetas observadas con la API de jobs mediante la verificación de predicciones (subtipo `en_paso_de_despliegue`).
-- Añadir métricas del cambio (archivos y líneas) y reentrenar con datos recientes y repositorios empresariales.
-- Añadir ESLint al frontend con un script `npm run lint` (hoy solo se verifica con `npm run build`).
-- Avisos de asignaciones con la aplicación cerrada (correo configurado o notificaciones push) y fecha de última sincronización por repositorio.
+- Integrar **SonarQube** (calidad, vulnerabilidades y cobertura del código nuevo) y **Jira** (tipo de cambio, prioridad, hotfix) con acceso a una organización, para anticipar cambios riesgosos en workflows sanos.
+- Revisar la recomendación del nivel medio con más despliegues reales.
+- Publicar la plataforma con HTTPS y probarla con un equipo real durante varias semanas.
+- Seguir acumulando despliegues reales verificados y reentrenar con ellos.
